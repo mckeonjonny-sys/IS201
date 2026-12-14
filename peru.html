@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
     <!-- My own stylesheet, written from scratch (no Bootstrap on this page) -->
-    <link rel="stylesheet" href="peru.css">
+    <link rel="stylesheet" href="peru.css?v=2">
 </head>
 <body>
 
@@ -173,8 +173,9 @@
                     <script type='text/javascript'>
                         var divElement = document.getElementById('vizTravel');
                         var vizElement = divElement.getElementsByTagName('object')[0];
-                        vizElement.style.width = '100%';
-                        vizElement.style.height = (divElement.offsetWidth * 1.45) + 'px';
+                        // the dashboard has a fixed size (1350 x 1000), so give it room and let the box scroll sideways
+                        vizElement.style.width = '1350px';
+                        vizElement.style.height = '1030px';
                         var scriptElement = document.createElement('script');
                         scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
                         vizElement.parentNode.insertBefore(scriptElement, vizElement);
