@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike It! | Beach Volleyball by Jonny McKeon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, #1f5f86, #0c2333 70%);
+    font-family: 'Montserrat', Arial, sans-serif;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .bar {
+    width: 100%;
+    max-width: 980px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 10px 8px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .bar h1 { margin: 0; font-size: 1.6rem; letter-spacing: .02em; }
+  .bar h1 span { color: #ffc94a; }
+  .bar a { color: #bfe3f7; text-decoration: none; font-weight: 600; }
+  .bar a:hover { color: #fff; }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  .toggle {
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.35);
+    color: #fff;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: .85rem;
+    cursor: pointer;
+  }
+  .toggle:hover { background: rgba(255,255,255,.22); }
+  .wrap {
+    width: 100%;
+    max-width: 980px;
+    padding: 0 10px;
+  }
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.45);
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .help {
+    max-width: 980px;
+    padding: 10px 14px 24px;
+    font-size: .9rem;
+    line-height: 1.6;
+    color: #cfe6f3;
+    text-align: center;
+  }
+  .help kbd {
+    background: #fff; color: #0c2333; border-radius: 4px; padding: 1px 6px; font-weight: 800; font-family: inherit;
+  }
+  .touch {
+    display: none;
+    gap: 10px;
+    justify-content: center;
+    padding: 12px 0 0;
+  }
+  .touch button {
+    font: inherit; font-weight: 800; font-size: 1.1rem;
+    border: none; border-radius: 12px; padding: 14px 22px;
+    background: #ffc94a; color: #0c2333;
+    touch-action: manipulation;
+  }
+  .touch button.dir { background: rgba(255,255,255,.18); color: #fff; }
+  @media (hover: none) { .touch { display: flex; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <a href="peru.html">&larr; <span id="backTxt">Back to my Peru page</span></a>
+  <h1>Spike <span>It!</span> &#127952;</h1>
+  <div class="controls">
+    <button class="toggle" id="langBtn">Espa&ntilde;ol</button>
+    <button class="toggle" id="soundBtn">&#128266;</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <canvas id="game" width="960" height="540"></canvas>
+  <div class="touch">
+    <button class="dir" id="tLeft">&#9664;</button>
+    <button id="tJump">JUMP</button>
+    <button class="dir" id="tRight">&#9654;</button>
+  </div>
+</div>
+<p class="help" id="helpTxt"></p>
+
+<script>
+(() => {
+  // ---------- setup ----------
+  const cv = document.getElementById('game');
+  const ctx = cv.getContext('2d');
+  const W = 960, H = 540;
+  const FLOOR = 470, NET_X = 480, NET_TOP = 300, COURT_END = 930;
+  const G = 900;          // ball gravity (px/s^2)
+  const PG = 1700;        // player gravity
+  const BALL_R = 11;
+
+  // ---------- language ----------
+  const TXT = {
+    en: {
+      title: 'SPIKE IT!', start: 'Click, tap, or press SPACE to start',
+      help: 'Move with <kbd>&larr;</kbd><kbd>&rarr;</kbd> or <kbd>A</kbd><kbd>D</kbd>. Jump with <kbd>SPACE</kbd> or a click. Aim with your mouse: the dashed target on the sand is where your spike will land. Jump so your hand meets the ball at the top of your jump for a perfect hit. Hit higher to get over the block, and aim away from the red defender. Deep shots beat the block but can go out.',
+      perfect: 'PERFECT!', great: 'GREAT', good: 'GOOD', weak: 'WEAK',
+      kill: 'KILL!', blocked: 'STUFFED! Blocked', net: 'Into the net', out: 'OUT!', dug: 'DUG! Defender saved it',
+      missed: 'Missed the set', score: 'Score', best: 'Best', lives: 'Lives', level: 'Level', combo: 'Combo',
+      levelUp: 'LEVEL UP! The block gets taller', over: 'GAME OVER', again: 'Click or press SPACE to play again',
+      newBest: 'New high score!', back: 'Back to my Peru page', lang: 'Español'
+    },
+    es: {
+      title: '¡REMÁTALA!', start: 'Haz clic, toca o presiona ESPACIO para empezar',
+      help: 'Muévete con <kbd>&larr;</kbd><kbd>&rarr;</kbd> o <kbd>A</kbd><kbd>D</kbd>. Salta con <kbd>ESPACIO</kbd> o un clic. Apunta con el ratón: la marca en la arena es donde caerá tu remate. Salta para que tu mano toque el balón en lo más alto del salto. Golpea más alto para pasar el bloqueo y apunta lejos del defensor rojo. Los tiros profundos pasan el bloqueo, pero pueden salir fuera.',
+      perfect: '¡PERFECTO!', great: 'MUY BIEN', good: 'BIEN', weak: 'DÉBIL',
+      kill: '¡PUNTO!', blocked: '¡BLOQUEADO!', net: 'A la red', out: '¡FUERA!', dug: '¡DEFENDIDO! Lo salvó',
+      missed: 'Fallaste el pase', score: 'Puntos', best: 'Récord', lives: 'Vidas', level: 'Nivel', combo: 'Combo',
+      levelUp: '¡SUBES DE NIVEL! El bloqueo es más alto', over: 'FIN DEL JUEGO', again: 'Haz clic o presiona ESPACIO para jugar otra vez',
+      newBest: '¡Nuevo récord!', back: 'Volver a mi página de Perú', lang: 'English'
+    }
+  };
+  let lang = 'en';
+  const t = k => TXT[lang][k];
+  function applyLang() {
+    document.getElementById('helpTxt').innerHTML = t('help');
+    document.getElementById('backTxt').textContent = t('back');
+    document.getElementById('langBtn').textContent = t('lang');
+    document.documentElement.lang = lang;
+  }
+
+  // ---------- storage (safe) ----------
+  function loadBest() { try { return +localStorage.getItem('spikeItBest') || 0; } catch (e) { return 0; } }
+  function saveBest(v) { try { localStorage.setItem('spikeItBest', v); } catch (e) {} }
+
+  // ---------- sound ----------
+  let soundOn = true, actx = null;
+  function beep(freq, dur, type = 'square', vol = 0.06, slide = 0) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = freq;
+      if (slide) o.frequency.linearRampToValueAtTime(freq + slide, actx.currentTime + dur);
+      g.gain.value = vol;
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + dur);
+    } catch (e) {}
+  }
+  const sfx = {
+    whistle: () => { beep(1800, .18, 'sine', .05); setTimeout(() => beep(1800, .25, 'sine', .05), 200); },
+    set: () => beep(420, .08, 'triangle', .08),
+    hit: q => beep(180 + q * 220, .12, 'sawtooth', .09, -120),
+    good: () => { beep(660, .1, 'triangle', .07); setTimeout(() => beep(880, .14, 'triangle', .07), 90); },
+    bad: () => beep(160, .3, 'square', .05, -60)
+  };
+
+  // ---------- game state ----------
+  let state = 'ready';     // ready | set | spike | result | over
+  let score = 0, best = loadBest(), lives = 3, kills = 0, combo = 0, level = 1;
+  let aimX = 760;
+  let msgs = [];           // floating text
+  let particles = [];
+  let resultTimer = 0, nextIsOver = false, newBest = false;
+  let time = 0;
+
+  const ball = { x: 0, y: 0, vx: 0, vy: 0, trail: [] };
+  const player = { x: 360, y: FLOOR, vy: 0, air: false, swing: 0, hit: false };
+  const setter = { x: 290 };
+  const blocker = { x: 508, y: FLOOR, vy: 0, air: false, jumpAt: -1, jumpV: 580 };
+  const defender = { x: 760, target: 760, speed: 240, reactAt: 0 };
+  const keys = {};
+
+  function levelParams() {
+    return {
+      blockJump: Math.min(470 + (level - 1) * 22, 600),            // taller block each level
+      blockErr: Math.max(0.05, 0.2 - (level - 1) * 0.025),          // better timing each level
+      defSpeed: Math.min(230 + (level - 1) * 30, 420),
+      tossTime: Math.max(0.5, 0.68 - (level - 1) * 0.03)
+    };
+  }
+
+  function newRally() {
+    const lp = levelParams();
+    // toss from the setter toward a random apex in front of the net
+    const ax = 380 + Math.random() * 60;
+    const ay = 150 + Math.random() * 45;
+    const startY = 365;
+    const T = Math.sqrt(2 * (startY - ay) / G) * (lp.tossTime / 0.65);
+    const g = 2 * (startY - ay) / (T * T);
+    ball.g = g;
+    ball.x = setter.x + 10; ball.y = startY;
+    ball.vx = (ax - ball.x) / T;
+    ball.vy = -g * T;
+    ball.trail = [];
+    player.hit = false; player.swing = 0; player.prevD = undefined;
+    blocker.y = FLOOR; blocker.vy = 0; blocker.air = false; blocker.jumpAt = -1;
+    blocker.jumpV = lp.blockJump;
+    defender.x = 600 + Math.random() * 280;
+    defender.target = defender.x;
+    defender.speed = lp.defSpeed;
+    state = 'set';
+    sfx.set();
+  }
+
+  function startGame() {
+    score = 0; lives = 3; kills = 0; combo = 0; level = 1; newBest = false;
+    msgs = []; particles = [];
+    player.x = 360; player.y = FLOOR; player.vy = 0; player.air = false;
+    sfx.whistle();
+    newRally();
+  }
+
+  function jump() {
+    if (state === 'ready' || state === 'over') { if (state === 'over' && resultTimer > 0) return; startGame(); return; }
+    if (!player.air && (state === 'set')) {
+      player.vy = -700; player.air = true; player.swing = 1;
+      // blocker reads the hitter's jump and reacts
+      const lp = levelParams();
+      const ideal = 0.1;
+      blocker.jumpAt = time + Math.max(0, ideal + (Math.random() * 2 - 1) * lp.blockErr);
+    }
+  }
+
+  function addMsg(text, x, y, color, size = 30, life = 1.3) {
+    msgs.push({ text, x, y, color, size, life, max: life });
+  }
+  function sand(x, n = 14, color = '#e8cf97') {
+    for (let i = 0; i < n; i++) {
+      particles.push({ x, y: FLOOR, vx: (Math.random() - .5) * 260, vy: -Math.random() * 260, life: .6 + Math.random() * .4, color });
+    }
+  }
+
+  function endRally(kind, q = 0) {
+    state = 'result';
+    ball.trail = [];
+    resultTimer = 1.25;
+    if (kind === 'kill') {
+      combo++; kills++;
+      const pts = Math.round((100 + 100 * q) * combo);
+      score += pts;
+      addMsg(t('kill') + '  +' + pts, 700, 150, '#ffc94a', 38);
+      if (combo > 1) addMsg(t('combo') + ' x' + combo, 700, 195, '#7fe3ff', 24);
+      sfx.good();
+      if (kills % 5 === 0) { level++; addMsg(t('levelUp'), W / 2, 95, '#ffffff', 24, 1.8); }
+    } else {
+      combo = 0;
+      const lose = kind !== 'dug';
+      const label = { blocked: t('blocked'), net: t('net'), out: t('out'), dug: t('dug'), missed: t('missed') }[kind];
+      addMsg(label, kind === 'missed' || kind === 'blocked' || kind === 'net' ? 300 : 700, 160, kind === 'dug' ? '#7fe3ff' : '#ff6b5b', 32);
+      if (lose) lives--;
+      sfx.bad();
+      if (lives <= 0) {
+        nextIsOver = true;
+        if (score > best) { best = score; saveBest(best); newBest = true; }
+      }
+    }
+  }
+
+  // ---------- update ----------
+  function update(dt) {
+    time += dt;
+    // player movement
+    const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    player.x = Math.max(120, Math.min(455, player.x + dir * 280 * dt));
+    if (player.air) {
+      player.vy += PG * dt; player.y += player.vy * dt;
+      if (player.y >= FLOOR) { player.y = FLOOR; player.vy = 0; player.air = false; player.swing = 0; }
+    }
+    // blocker
+    if (blocker.jumpAt >= 0 && time >= blocker.jumpAt && !blocker.air) {
+      blocker.vy = -blocker.jumpV; blocker.air = true; blocker.jumpAt = -1;
+    }
+    if (blocker.air) {
+      blocker.vy += PG * dt; blocker.y += blocker.vy * dt;
+      if (blocker.y >= FLOOR) { blocker.y = FLOOR; blocker.vy = 0; blocker.air = false; }
+    }
+    // defender drifts toward its target once it reacts
+    if (time >= defender.reactAt) {
+      const d = defender.target - defender.x;
+      const step = defender.speed * dt;
+      defender.x += Math.abs(d) < step ? d : Math.sign(d) * step;
+    }
+
+    if (state === 'set') {
+      ball.vy += ball.g * dt;
+      ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+      // contact check
+      if (player.air && !player.hit) {
+        const hx = player.x + 16, hy = player.y - 128;
+        const d = Math.hypot(ball.x - hx, ball.y - hy);
+        // contact happens at the closest point while the ball is inside the hand's reach
+        if (d < 34) {
+          if (player.prevD !== undefined && d > player.prevD) {
+            const dd = player.prevD, h = player.prevH;
+            const closeness = 1 - dd / 34;
+            const height = Math.max(0, Math.min(1, (FLOOR - 128 - h) / 144));
+            const q = Math.max(0, Math.min(1, 0.5 * closeness + 0.5 * height));
+            spike(q);
+          } else { player.prevD = d; player.prevH = hy; }
+        } else if (player.prevD !== undefined) {
+          const dd = player.prevD, h = player.prevH;
+          const q = Math.max(0, Math.min(1, 0.5 * (1 - dd / 34) + 0.5 * Math.max(0, Math.min(1, (FLOOR - 128 - h) / 144))));
+          spike(q);
+        }
+      }
+      if (state === 'set' && (ball.y + BALL_R >= FLOOR || ball.x > NET_X - BALL_R)) {
+        if (ball.y + BALL_R >= FLOOR) sand(ball.x);
+        endRally('missed');
+      }
+    } else if (state === 'spike') {
+      const px = ball.x;
+      ball.vy += G * dt;
+      ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+      // net
+      if (!ball.passedNet && px < NET_X && ball.x >= NET_X) {
+        ball.passedNet = true;
+        if (ball.y + BALL_R > NET_TOP) { ball.vx = -120; ball.vy = 60; ball.dead = 'net'; }
+      }
+      // block: the blocker's arms cover x 496..522 from the top of the hands down to the net tape
+      if (!ball.dead && blocker.air && ball.x + BALL_R > 496 && ball.x - BALL_R < 522) {
+        const top = blocker.y - 120;
+        if (ball.y + BALL_R > top && ball.y - BALL_R < NET_TOP + 5) {
+          ball.dead = 'blocked'; ball.vx = -260; ball.vy = 120;
+          beep(120, .15, 'square', .08);
+        }
+      }
+      if (ball.y + BALL_R >= FLOOR) {
+        ball.y = FLOOR - BALL_R;
+        sand(ball.x, 18);
+        if (ball.dead) endRally(ball.dead);
+        else if (ball.x > COURT_END) endRally('out');
+        else if (Math.abs(defender.x - ball.x) < 32) { endRally('dug'); ball.vy = -500; ball.vx = -80; }
+        else endRally('kill', ball.q);
+      }
+      if (ball.x > W + 40) endRally('out');
+    } else if (state === 'result') {
+      if (ball.y < FLOOR - BALL_R) { ball.vy += G * dt; ball.x += ball.vx * dt; ball.y += ball.vy * dt; }
+      else { ball.y = FLOOR - BALL_R; ball.vx *= 0.9; ball.x += ball.vx * dt; }
+      resultTimer -= dt;
+      if (resultTimer <= 0) {
+        if (nextIsOver) { state = 'over'; nextIsOver = false; resultTimer = 0.6; }
+        else newRally();
+      }
+    } else if (state === 'over') {
+      resultTimer = Math.max(0, resultTimer - dt);
+    }
+
+    // trail
+    if (state === 'set' || state === 'spike') {
+      ball.trail.push({ x: ball.x, y: ball.y });
+      if (ball.trail.length > 12) ball.trail.shift();
+    }
+    // particles and messages
+    particles.forEach(p => { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+    particles = particles.filter(p => p.life > 0 && p.y <= FLOOR + 4);
+    msgs.forEach(m => { m.life -= dt; m.y -= 22 * dt; });
+    msgs = msgs.filter(m => m.life > 0);
+  }
+
+  function spike(q) {
+    player.hit = true;
+    ball.q = q;
+    const label = q > 0.8 ? t('perfect') : q > 0.55 ? t('great') : q > 0.3 ? t('good') : t('weak');
+    addMsg(label, player.x + 30, player.y - 175, q > 0.8 ? '#ffc94a' : '#ffffff', q > 0.8 ? 30 : 22, 1);
+    const tx = aimX;
+    const vx = 560 + 520 * q;
+    let tt = Math.max(0.12, (tx - ball.x) / vx);
+    ball.vx = (tx - ball.x) / tt;
+    ball.vy = (FLOOR - BALL_R - ball.y - 0.5 * G * tt * tt) / tt;
+    ball.passedNet = false; ball.dead = null;
+    ball.trail = [];
+    state = 'spike';
+    // defender reads the hit and runs to where the ball will land
+    defender.target = Math.min(COURT_END - 10, tx);
+    defender.reactAt = time + 0.12;
+    sfx.hit(q);
+  }
+
+  // ---------- drawing ----------
+  function drawBackground() {
+    const sky = ctx.createLinearGradient(0, 0, 0, 300);
+    sky.addColorStop(0, '#7fc8f0'); sky.addColorStop(1, '#cdeefc');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 300);
+    // sun
+    ctx.fillStyle = '#fff3b0';
+    ctx.beginPath(); ctx.arc(820, 80, 42, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,243,176,.25)';
+    ctx.beginPath(); ctx.arc(820, 80, 64, 0, Math.PI * 2); ctx.fill();
+    // distant hills
+    ctx.fillStyle = '#9cc7a4';
+    ctx.beginPath(); ctx.moveTo(0, 300);
+    for (let x = 0; x <= W; x += 40) ctx.lineTo(x, 268 - 18 * Math.sin(x / 120) - 10 * Math.sin(x / 47));
+    ctx.lineTo(W, 300); ctx.fill();
+    // ocean
+    const sea = ctx.createLinearGradient(0, 290, 0, 400);
+    sea.addColorStop(0, '#2a8cc4'); sea.addColorStop(1, '#5fc2e6');
+    ctx.fillStyle = sea; ctx.fillRect(0, 290, W, 110);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      const yy = 320 + i * 26;
+      for (let x = 0; x <= W; x += 10) ctx.lineTo(x, yy + 3 * Math.sin(x / 30 + time * 2 + i));
+      ctx.stroke();
+    }
+    // foam line
+    ctx.fillStyle = '#e9f7fb'; ctx.fillRect(0, 396, W, 8);
+    // sand
+    const sandG = ctx.createLinearGradient(0, 400, 0, H);
+    sandG.addColorStop(0, '#f2dca8'); sandG.addColorStop(1, '#e2c27f');
+    ctx.fillStyle = sandG; ctx.fillRect(0, 402, W, H - 402);
+    // court lines
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(30, FLOOR); ctx.lineTo(COURT_END, FLOOR); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(COURT_END, FLOOR - 6); ctx.lineTo(COURT_END, FLOOR + 6); ctx.stroke();
+  }
+
+  function drawNet() {
+    ctx.fillStyle = '#5b5b5b';
+    ctx.fillRect(NET_X - 3, NET_TOP - 10, 6, FLOOR - NET_TOP + 10);
+    // net mesh
+    ctx.fillStyle = 'rgba(20,20,20,.25)';
+    ctx.fillRect(NET_X - 2, NET_TOP, 4, 110);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(NET_X - 4, NET_TOP - 2, 8, 6);
+    ctx.fillStyle = '#d33';
+    ctx.fillRect(NET_X - 1.5, NET_TOP - 60, 3, 60);   // antenna
+  }
+
+  function person(x, y, jersey, facing, armUp, skin = '#e8b58c', hair = '#e7c35a') {
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    const sh = Math.max(0.4, 1 - (FLOOR - y) / 300);
+    ctx.beginPath(); ctx.ellipse(x, FLOOR + 2, 20 * sh, 5 * sh, 0, 0, Math.PI * 2); ctx.fill();
+    // legs
+    ctx.strokeStyle = skin; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - 6, y - 40); ctx.lineTo(x - 8, y - 2); ctx.moveTo(x + 6, y - 40); ctx.lineTo(x + 8, y - 2); ctx.stroke();
+    // shorts
+    ctx.fillStyle = '#1b1b1b'; ctx.fillRect(x - 13, y - 48, 26, 14);
+    // torso
+    ctx.fillStyle = jersey;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - 14, y - 86, 28, 42, 7) : ctx.rect(x - 14, y - 86, 28, 42); ctx.fill();
+    // arms
+    ctx.strokeStyle = skin; ctx.lineWidth = 7;
+    ctx.beginPath();
+    if (armUp) {
+      ctx.moveTo(x + 8 * facing, y - 80); ctx.lineTo(x + 16 * facing, y - 128);
+      ctx.moveTo(x - 8 * facing, y - 80); ctx.lineTo(x - 2 * facing, y - 120);
+    } else {
+      ctx.moveTo(x + 12, y - 80); ctx.lineTo(x + 16, y - 52);
+      ctx.moveTo(x - 12, y - 80); ctx.lineTo(x - 16, y - 52);
+    }
+    ctx.stroke();
+    // head
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(x, y - 98, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.arc(x, y - 102, 12, Math.PI, Math.PI * 2); ctx.fill();
+  }
+
+  function drawBall() {
+    ball.trail.forEach((p, i) => {
+      ctx.fillStyle = `rgba(255,255,255,${(i / ball.trail.length) * 0.35})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, BALL_R * (i / ball.trail.length), 0, Math.PI * 2); ctx.fill();
+    });
+    // shadow
+    const sh = Math.max(0.2, 1 - (FLOOR - ball.y) / 400);
+    ctx.fillStyle = 'rgba(0,0,0,.2)';
+    ctx.beginPath(); ctx.ellipse(ball.x, FLOOR + 2, 12 * sh, 4 * sh, 0, 0, Math.PI * 2); ctx.fill();
+    // ball
+    ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(time * 8);
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(0, 0, BALL_R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1e64c8'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, BALL_R - 1, -0.6, 1.1); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, BALL_R - 1, 2.4, 3.9); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, BALL_R, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawAim() {
+    if (state !== 'set' && state !== 'ready') return;
+    const out = aimX > COURT_END;
+    ctx.strokeStyle = out ? '#ff5b4a' : '#ffffff';
+    ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.ellipse(aimX, FLOOR + 1, 22, 7, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(aimX, FLOOR - 26); ctx.lineTo(aimX, FLOOR - 6); ctx.stroke();
+    // defender's reach zone
+    ctx.fillStyle = 'rgba(255,80,70,.12)';
+    ctx.fillRect(defender.x - 32, FLOOR - 4, 64, 8);
+  }
+
+  function hud() {
+    ctx.fillStyle = 'rgba(8,30,45,.55)';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(14, 12, 932, 42, 10) : ctx.rect(14, 12, 932, 42); ctx.fill();
+    ctx.font = '800 18px Montserrat, Arial'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+    ctx.fillText(`${t('score')}: ${score}`, 30, 33);
+    ctx.fillText(`${t('best')}: ${best}`, 200, 33);
+    ctx.textAlign = 'center';
+    ctx.fillText(`${t('level')} ${level}` + (combo > 1 ? `   ${t('combo')} x${combo}` : ''), 520, 33);
+    ctx.textAlign = 'right';
+    ctx.fillText(`${t('lives')}: ` + '● '.repeat(Math.max(0, lives)).trim(), 930, 33);
+  }
+
+  function overlay(lines) {
+    ctx.fillStyle = 'rgba(8,30,45,.72)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    lines.forEach(([txt, size, color], i) => {
+      ctx.font = `800 ${size}px Montserrat, Arial`;
+      ctx.fillStyle = color;
+      ctx.fillText(txt, W / 2, 200 + i * 58);
+    });
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    drawBackground();
+    drawAim();
+    // setter, player, net, blocker, defender
+    person(setter.x, FLOOR, '#1e4f8a', 1, state === 'set' && ball.y > 300 && ball.x < 330, '#c98d66', '#3a2a1a');
+    person(player.x, player.y, '#002e5d', 1, player.air);
+    drawNet();
+    person(blocker.x, blocker.y, '#c0392b', -1, true, '#d7a07a', '#2b1d12');
+    person(defender.x, FLOOR, '#e05a3a', -1, false, '#b9825c', '#2b1d12');
+    drawBall();
+    particles.forEach(p => { ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 3, 3); });
+    msgs.forEach(m => {
+      ctx.globalAlpha = Math.min(1, m.life / (m.max * 0.4));
+      ctx.font = `800 ${m.size}px Montserrat, Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.strokeText(m.text, m.x, m.y);
+      ctx.fillStyle = m.color; ctx.fillText(m.text, m.x, m.y);
+      ctx.globalAlpha = 1;
+    });
+    hud();
+    if (state === 'ready') overlay([[t('title'), 64, '#ffc94a'], [t('start'), 24, '#ffffff'], ['← →  /  SPACE  /  🖱', 20, '#bfe3f7']]);
+    if (state === 'over') {
+      const l = [[t('over'), 60, '#ff6b5b'], [`${t('score')}: ${score}`, 32, '#ffffff']];
+      if (newBest) l.push([t('newBest'), 26, '#ffc94a']);
+      l.push([t('again'), 20, '#bfe3f7']);
+      overlay(l);
+    }
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- input ----------
+  function toWorld(evt) {
+    const r = cv.getBoundingClientRect();
+    return { x: (evt.clientX - r.left) * (W / r.width), y: (evt.clientY - r.top) * (H / r.height) };
+  }
+  function setAim(x) { if (x > NET_X + 12) aimX = Math.min(W - 10, x); }
+  cv.addEventListener('mousemove', e => setAim(toWorld(e).x));
+  cv.addEventListener('mousedown', e => { e.preventDefault(); jump(); });
+  cv.addEventListener('touchstart', e => {
+    e.preventDefault();
+    for (const tch of e.changedTouches) {
+      const p = toWorld(tch);
+      if (p.x > NET_X) setAim(p.x); else jump();
+    }
+  }, { passive: false });
+  cv.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const tch of e.changedTouches) { const p = toWorld(tch); if (p.x > NET_X) setAim(p.x); }
+  }, { passive: false });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') { e.preventDefault(); if (!e.repeat) jump(); }
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') { keys.left = true; e.preventDefault(); }
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') { keys.right = true; e.preventDefault(); }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+  });
+
+  function hold(id, key) {
+    const b = document.getElementById(id);
+    b.addEventListener('touchstart', e => { e.preventDefault(); keys[key] = true; }, { passive: false });
+    b.addEventListener('touchend', e => { e.preventDefault(); keys[key] = false; }, { passive: false });
+  }
+  hold('tLeft', 'left'); hold('tRight', 'right');
+  document.getElementById('tJump').addEventListener('touchstart', e => { e.preventDefault(); jump(); }, { passive: false });
+
+  document.getElementById('langBtn').addEventListener('click', () => { lang = lang === 'en' ? 'es' : 'en'; applyLang(); });
+  document.getElementById('soundBtn').addEventListener('click', e => {
+    soundOn = !soundOn; e.currentTarget.innerHTML = soundOn ? '&#128266;' : '&#128263;';
+  });
+
+  applyLang();
+  ball.x = 300; ball.y = 360;
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
