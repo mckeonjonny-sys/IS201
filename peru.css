@@ -190,7 +190,8 @@ a:hover { color: #6b3d1e; }
     height: 100%;
 }
 
-.tableau-wrap { border-radius: 12px; overflow: hidden; background: #fff; }
+.tableau-wrap { border-radius: 12px; overflow-x: auto; background: #fff; }
+.tableau-hint { font-size: 0.85rem; font-style: italic; margin-top: -0.5rem; }
 
 /* 11. Game call-out and button */
 .game-card {
